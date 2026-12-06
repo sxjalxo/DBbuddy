@@ -7,7 +7,7 @@
 # Dev dependencies stay in the image because `vite preview` needs them; this is a
 # demo image, sized for one command rather than for a CDN.
 
-FROM node:20-slim
+FROM node:24-slim
 
 ENV NODE_ENV=development
 WORKDIR /app

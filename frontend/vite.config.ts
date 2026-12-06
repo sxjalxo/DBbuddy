@@ -2,11 +2,12 @@ import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
-import tsconfigPaths from "vite-tsconfig-paths";
 
 export default defineConfig({
+  // Vite 8 resolves tsconfig `paths` (the `@/*` alias) natively; this replaces
+  // the vite-tsconfig-paths plugin, which now warns that it is redundant.
+  resolve: { tsconfigPaths: true },
   plugins: [
-    tsconfigPaths(),
     tailwindcss(),
     tanstackStart({
       // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
