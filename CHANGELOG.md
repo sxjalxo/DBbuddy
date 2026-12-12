@@ -135,6 +135,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   says they are not, so a dismissal is a decision someone can re-check rather than a shrug.
 
 ### Changed
+- **`requirements.lock` refreshed** — it had drifted four months behind what CI resolves
+  (83 packages moved, 6 added, 2 dropped). The documented regenerate command holds the
+  pins already in the lock, so it picks up edits to `requirements.txt` but never a new
+  upstream release; `requirements.txt` now documents the `--upgrade` form that does, and
+  says why a security refresh needs it.
 - README trimmed from 681 to ~250 lines; depth now lives in `docs/`, which already
   covered it.
 - Typed the three `readJson<any>` call sites in `frontend/src/routes/app.tsx` as
