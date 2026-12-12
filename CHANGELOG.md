@@ -291,17 +291,35 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   defects, which its own later section contradicts.
 
 ### Security
-- **Two dependency floors raised above known-vulnerable releases** — `pyjwt` `>=2.8.0` →
-  `>=2.13.0` and `cryptography` `>=42.0.0` → `>=50.0.1`. The version policy in
-  `requirements.txt` is "floors, not pins", which is right for API requirements but has a
-  blind spot: `pip-audit` resolves each floor to the newest release and audits what it
-  gets, so the floor itself is never installed or checked. At their old values this file
-  permitted an install carrying 28 and 15 known advisories respectively. The exception is
-  documented inline so the two are not "corrected" back later.
-- The remaining floors that still permit a vulnerable install are `requests>=2.31.0` (6
-  advisories), `chromadb>=0.4.24` (4), `pydantic>=2.0.0` (2),
-  `mysql-connector-python>=8.3.0` (2) and `fastapi>=0.100.0` (1). Each needs its own
-  compatibility check before moving, so they are not bundled here.
+- **The version-floor policy was unenforced, and seven floors had drifted below a
+  known-vulnerable release.** `requirements.txt` declares floors rather than pins, which
+  is right, but the audit resolves those floors to the newest release and audits *that* —
+  so the floor itself was never installed and never checked. Nothing was red while
+  `pyjwt>=2.8.0` permitted an install with 28 advisories.
+
+  Floors raised to the lowest release carrying no known advisory that still supports
+  Python 3.10: `fastapi` `>=0.100.0` → `>=0.133.0`, `pydantic` `>=2.0.0` → `>=2.4.0`,
+  `requests` `>=2.31.0` → `>=2.33.0`, `mysql-connector-python` `>=8.3.0` → `>=9.1.0`,
+  `pyjwt` `>=2.8.0` → `>=2.15.0`, `cryptography` `>=42.0.0` → `>=50.0.0`, `pytest`
+  `>=7.0.0` → `>=9.0.3`. Lowest, not newest — a floor that tracks the newest release has
+  become a pin and no longer means "the first release with the API we call".
+
+  Two of those are not what they first looked like. `pyjwt>=2.13.0`, the value Dependabot
+  proposed and the obvious fix, is itself below a release with **29** advisories; 2.15.0
+  is the first clean one. And `fastapi` 0.109.1 is clean on its own yet pinned
+  `starlette<0.36.0`, which had **eight** advisories — a floor can be clean and still
+  drag in a vulnerable transitive, which no per-package check can see.
+
+  `chromadb>=0.4.24` is deliberately not raised: all 68 releases from 0.4.24 to 1.5.9 are
+  reported against by the four server-side advisories `audit.yml` already ignores and
+  explains, so there is no clean release to move to. Noted inline so it does not read as
+  an oversight.
+- **New `floors` job in `.github/workflows/audit.yml`** so the policy is enforced instead
+  of merely written down. It resolves every declared dependency to the lowest version
+  `requirements.txt` permits (uv's `lowest-direct`) and audits that, which catches both a
+  floor below a vulnerable release and a floor that caps a transitive to one. It proves
+  the floors are not known-vulnerable; it does **not** prove they still work, which would
+  need the suite run against that resolution.
 
 ## [1.0.0] — 2026-08-24
 

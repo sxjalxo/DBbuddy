@@ -3,9 +3,28 @@
 # This file is the source of truth for a deployment. `pyproject.toml` declares
 # only the narrower set the installable `dbbuddy` CLI needs.
 #
-# Version policy: floors, not pins. Lower bounds encode "this is the first
-# release with the API we call", so security patches are never blocked by this
+# Version policy: floors, not pins. A lower bound encodes "this is the first
+# release with the API we call", so a security patch is never blocked by this
 # file.
+#
+# That rule had a hole. The audit resolves these floors to the newest release and
+# audits what it gets, so the floor itself was never installed and never checked
+# — and seven floors had drifted below a known-vulnerable release without any
+# check going red. `pyjwt>=2.8.0` permitted a version with 28 advisories, and
+# raising it to the >=2.13.0 Dependabot proposed would have permitted one with
+# 29. A floor nobody audits is not a floor, it is a blind spot.
+#
+# So the rule is amended: a floor must also name a release with no known
+# advisory. Floors marked `[security floor]` are set to the *lowest* release
+# carrying none that still supports Python 3.10 — lowest, so a floor stays a
+# floor rather than creeping toward a pin, and mechanically derivable, so it can
+# be rechecked instead of trusted. The `floors` job in `.github/workflows/
+# audit.yml` now enforces exactly this by resolving with uv's `lowest-direct`
+# strategy and auditing that.
+#
+# When `floors` goes red, raise the floor it names to the new lowest clean
+# release. Do not lower one to suit an older environment, and do not raise one
+# past the lowest clean release merely to be current.
 #
 # `requirements.lock` is the compiled, fully pinned resolution of these floors —
 # use it for a deployment that needs byte-identical builds. Regenerate after
@@ -25,11 +44,11 @@
 # Core / HTTP API
 # =========================
 
-fastapi>=0.100.0
+fastapi>=0.133.0            # [security floor]
 uvicorn[standard]>=0.24.0
-pydantic>=2.0.0
+pydantic>=2.4.0             # [security floor]
 email-validator>=2.0.0      # EmailStr validation in app_db.schemas
-requests>=2.31.0            # every outbound AI provider call
+requests>=2.33.0            # every outbound AI provider call  [security floor]
 
 # =========================
 # Customer (ERP) database drivers
@@ -37,7 +56,7 @@ requests>=2.31.0            # every outbound AI provider call
 # One per supported dialect (dbbuddy_core/dialects). All pip-only — no system
 # ODBC/client libraries needed.
 
-mysql-connector-python>=8.3.0
+mysql-connector-python>=9.1.0   # [security floor]
 psycopg2-binary>=2.9.0
 pymssql>=2.2.0              # Microsoft SQL Server
 
@@ -50,15 +69,8 @@ pymssql>=2.2.0              # Microsoft SQL Server
 sqlalchemy>=2.0.0
 alembic>=1.13.0
 argon2-cffi>=23.1.0         # password hashing
-# The two floors below are the documented exception to "floors encode the first
-# release with the API we call". They encode a *security* minimum instead: at
-# their previous values (pyjwt>=2.8.0, cryptography>=42.0.0) this file permitted
-# an install carrying 28 and 15 known advisories respectively. The nightly audit
-# cannot see that, because it resolves these floors to the newest release and
-# audits what it gets — the floor itself is never installed. Raise them when the
-# floor goes vulnerable again; do not lower them to match an older environment.
-pyjwt>=2.13.0               # access/refresh tokens
-cryptography>=50.0.1        # Fernet at-rest encryption for ERP + provider secrets
+pyjwt>=2.15.0               # access/refresh tokens          [security floor]
+cryptography>=50.0.0        # Fernet at-rest encryption for ERP + provider secrets [security floor]
 
 # MFA / 2FA: TOTP + QR provisioning (qrcode renders SVG, so no PIL).
 pyotp>=2.9.0
@@ -87,6 +99,10 @@ apscheduler>=3.10.0
 # dogfood loop, a CLI call) loads Chroma and the ONNX embedder before doing any
 # work, which costs hundreds of MB of RSS per process. Run verification serially
 # — parallel runs are what exhausts a developer machine, not the queries.
+# No `[security floor]` here, and it is not an oversight: every chromadb release
+# from 0.4.24 to 1.5.9 — all 68 of them — is reported against, by the four
+# server-side advisories `audit.yml` ignores and explains. There is no clean
+# release to raise this to, so the floor stays where the API requirement puts it.
 chromadb>=0.4.24
 # Backs Chroma's ONNXMiniLM_L6_V2 embedding function, which the vector store
 # instantiates by name and holds process-wide (dbbuddy_core/vector_store.py).
@@ -112,7 +128,7 @@ keyring>=24.0.0
 # Testing
 # =========================
 
-pytest>=7.0.0
+pytest>=9.0.3               # [security floor]
 hypothesis>=6.100.1
 httpx>=0.27.0               # required by fastapi.testclient.TestClient
 # Randomized test order — surfaces hidden order/shared-state dependencies (the
