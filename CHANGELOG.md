@@ -139,6 +139,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   covered it.
 - Typed the three `readJson<any>` call sites in `frontend/src/routes/app.tsx` as
   `QueryApiResponse` / `ExecuteApiResponse`.
+- **`lucide-react` 0.575 → 1.x and `globals` 15 → 17.** Both are majors. All 48 icons
+  the frontend imports still exist in `lucide-react` 1.x — checked against the installed
+  build, not the changelog — and `globals` is used once, as `globals.browser` in
+  `eslint.config.js`. Lint reports 0 errors and the build is clean.
 - Frontend reformatted with Prettier (8 files were not conformant), so the lint gate can
   be enforced rather than aspirational.
 
@@ -285,6 +289,19 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Stale counts and lists: `scripts/README.md` and `docs/DEVELOPER_GUIDE.md` predated the
   eighth dogfood dataset; `docs/README.md` still claimed the stress assessment found no
   defects, which its own later section contradicts.
+
+### Security
+- **Two dependency floors raised above known-vulnerable releases** — `pyjwt` `>=2.8.0` →
+  `>=2.13.0` and `cryptography` `>=42.0.0` → `>=50.0.1`. The version policy in
+  `requirements.txt` is "floors, not pins", which is right for API requirements but has a
+  blind spot: `pip-audit` resolves each floor to the newest release and audits what it
+  gets, so the floor itself is never installed or checked. At their old values this file
+  permitted an install carrying 28 and 15 known advisories respectively. The exception is
+  documented inline so the two are not "corrected" back later.
+- The remaining floors that still permit a vulnerable install are `requests>=2.31.0` (6
+  advisories), `chromadb>=0.4.24` (4), `pydantic>=2.0.0` (2),
+  `mysql-connector-python>=8.3.0` (2) and `fastapi>=0.100.0` (1). Each needs its own
+  compatibility check before moving, so they are not bundled here.
 
 ## [1.0.0] — 2026-08-24
 
