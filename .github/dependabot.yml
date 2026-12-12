@@ -1,0 +1,52 @@
+version: 2
+
+# Security updates only.
+#
+# `open-pull-requests-limit: 0` is the documented way to say that: it disables
+# *version* updates for an ecosystem while leaving *security* updates — the ones
+# raised in response to a published advisory — untouched. Without an ecosystem
+# entry here Dependabot would still raise security PRs, but it would raise them
+# with default settings and no record of the intent; declaring each one keeps the
+# choice visible and reviewable.
+#
+# Version updates are deliberately off. They were on once and produced a backlog
+# of thirteen pull requests that nobody rebased, which is worse than nothing: a
+# queue that is never read trains you to ignore the one entry that matters. New
+# releases are picked up instead by refreshing `requirements.lock` and
+# `package-lock.json` on purpose, and by the nightly `audit.yml`, which fails on
+# a known vulnerability in either tree.
+#
+# This file does not enable anything by itself. Dependabot alerts and Dependabot
+# security updates must also be on in the repository's own settings; both are.
+#
+# To take version updates again, raise the limit on the relevant ecosystem and
+# add a `groups:` block, or Dependabot will open one pull request per package.
+updates:
+  - package-ecosystem: pip
+    # requirements.txt lives at the repository root.
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    labels:
+      - dependencies
+      - security
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    labels:
+      - dependencies
+      - security
+
+  - package-ecosystem: github-actions
+    # Workflow files are always addressed as `/`, not `/.github/workflows`.
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    labels:
+      - dependencies
+      - security

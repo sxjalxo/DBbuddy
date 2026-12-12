@@ -135,6 +135,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   says they are not, so a dismissal is a decision someone can re-check rather than a shrug.
 
 ### Changed
+- **`requirements.lock` refreshed** — it had drifted four months behind what CI resolves
+  (83 packages moved, 6 added, 2 dropped). The documented regenerate command holds the
+  pins already in the lock, so it picks up edits to `requirements.txt` but never a new
+  upstream release; `requirements.txt` now documents the `--upgrade` form that does, and
+  says why a security refresh needs it.
 - README trimmed from 681 to ~250 lines; depth now lives in `docs/`, which already
   covered it.
 - Typed the three `readJson<any>` call sites in `frontend/src/routes/app.tsx` as
@@ -145,8 +150,32 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `eslint.config.js`. Lint reports 0 errors and the build is clean.
 - Frontend reformatted with Prettier (8 files were not conformant), so the lint gate can
   be enforced rather than aspirational.
+- **CI actions moved to v7** — `actions/checkout` 4 → 7, `actions/setup-python` 5 → 7 and
+  `actions/setup-node` 4 → 7 across all three workflows (16 call sites). Every run was
+  annotating `Node.js 20 is deprecated`; the v7 majors run on Node 24. Nothing we use
+  changed: checkout v7 restricts fork checkouts only for `pull_request_target` and
+  `workflow_run`, which no workflow here uses, and setup-python v7 removed the
+  `pip-install` input, which none of them passed.
+- **Dependabot restored, security updates only.** `.github/dependabot.yml` declares pip,
+  npm and github-actions with `open-pull-requests-limit: 0`, which disables version
+  updates while leaving advisory-driven security updates on; Dependabot alerts and
+  security updates are enabled on the repository again. Version updates stay off
+  deliberately — they previously produced thirteen pull requests nobody rebased, and a
+  queue that is never read hides the one entry that matters.
 
 ### Fixed
+- **Nightly dependency audit went red on an unchanged tree.** Four advisories were
+  published against `orjson` 3.13.0 (PYSEC-2026-4403/4404/4405/4406: a `loads()` hash
+  collision that can substitute one object key for another, a `loads()` use-after-free,
+  and two `dumps()` heap overflows). No release fixes them — 3.13.0 is the newest and all
+  four list it as last-affected — and downgrading does not help, since -4403 spans 2.0.10
+  through 3.13.0. They are unreachable here: `orjson` is not a declared dependency, it
+  arrives through `chromadb`, and `chromadb` calls it only in its four HTTP-transport
+  modules, none of which the embedded `PersistentClient` path enters. Wrapping
+  `orjson.dumps`/`loads` and exercising the whole embedded surface — add, query, get,
+  upsert, delete — records zero calls. `audit.yml` ignores the four with that measurement
+  written next to them, and names the three changes (`HttpClient`, `ORJSONResponse`, a
+  direct import) that would make them reachable again.
 - **PostgreSQL writes were reported as applied and then silently discarded.** `connect_db`
   issues `SET statement_timeout`, and psycopg2 opens a transaction to run it. Nothing
   committed that transaction, so the very next thing every caller does —
