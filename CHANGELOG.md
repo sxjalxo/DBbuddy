@@ -143,6 +143,18 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   be enforced rather than aspirational.
 
 ### Fixed
+- **Nightly dependency audit went red on an unchanged tree.** Four advisories were
+  published against `orjson` 3.13.0 (PYSEC-2026-4403/4404/4405/4406: a `loads()` hash
+  collision that can substitute one object key for another, a `loads()` use-after-free,
+  and two `dumps()` heap overflows). No release fixes them — 3.13.0 is the newest and all
+  four list it as last-affected — and downgrading does not help, since -4403 spans 2.0.10
+  through 3.13.0. They are unreachable here: `orjson` is not a declared dependency, it
+  arrives through `chromadb`, and `chromadb` calls it only in its four HTTP-transport
+  modules, none of which the embedded `PersistentClient` path enters. Wrapping
+  `orjson.dumps`/`loads` and exercising the whole embedded surface — add, query, get,
+  upsert, delete — records zero calls. `audit.yml` ignores the four with that measurement
+  written next to them, and names the three changes (`HttpClient`, `ORJSONResponse`, a
+  direct import) that would make them reachable again.
 - **PostgreSQL writes were reported as applied and then silently discarded.** `connect_db`
   issues `SET statement_timeout`, and psycopg2 opens a transaction to run it. Nothing
   committed that transaction, so the very next thing every caller does —
