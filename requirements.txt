@@ -13,6 +13,13 @@
 #
 #     uv pip compile --universal --python-version 3.12 requirements.txt -o requirements.lock
 #
+# That form honours the pins already in the lock, so it picks up edits to *this*
+# file without disturbing anything else. It does NOT pull in new upstream
+# releases — for a security refresh add `--upgrade`, or the lock quietly stays
+# months behind what CI resolves:
+#
+#     uv pip compile --universal --python-version 3.12 --upgrade requirements.txt -o requirements.lock
+#
 # `--universal` resolves across platforms and emits environment markers, so a lock
 # compiled on one OS is still correct on another; without it a Windows machine
 # produces a lock Linux CI cannot install.

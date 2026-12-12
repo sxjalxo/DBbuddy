@@ -33,25 +33,56 @@ jobs:
       - name: Audit runtime dependencies
         # Resolves the floors in requirements.txt and audits what they resolve to.
         #
-        # The four chromadb advisories are ignored for one reason that covers all
-        # of them: each describes the Chroma *server* — the `/api/v2/...` HTTP
-        # endpoints, cross-tenant authorization, and SimpleRBACAuthorizationProvider.
+        # Two groups are ignored below. Both share a shape — no fixed release
+        # exists, and the vulnerable code is unreachable given how dbbuddy uses
+        # the package — but the evidence is per-group, so they stay separate.
+        #
+        # --- chromadb: PYSEC-2026-311, -3813, -3814, -3815 -------------------
+        #
+        # Each describes the Chroma *server* — the `/api/v2/...` HTTP endpoints,
+        # cross-tenant authorization, and SimpleRBACAuthorizationProvider.
         # dbbuddy embeds Chroma in-process (`chromadb.PersistentClient` in
         # `dbbuddy_core/vector_store.py`): no listener, no tenants, no auth
-        # provider, so none of the vulnerable code paths are reachable. None of
-        # them has a fixed version in any chromadb release either, so there is
-        # nothing to upgrade to — the choice is an explained ignore or a check
-        # that is permanently red and therefore unread.
+        # provider, so none of the vulnerable paths are reachable. No chromadb
+        # release fixes any of them, so there is nothing to upgrade to.
         #
-        # Drop these the moment chromadb ships a fix, and let it fail honestly.
-        # If dbbuddy ever switches to `chromadb.HttpClient`, they become real and
-        # this block must go with it.
+        # --- orjson: PYSEC-2026-4403, -4404, -4405, -4406 --------------------
+        #
+        # A heap overflow in `dumps()`, a use-after-free in `loads()`, and a
+        # hash collision in `loads()` that can substitute one object key for
+        # another. Serious, and — unlike the chromadb set — not server-specific.
+        # They are ignored because dbbuddy never reaches the calls, which was
+        # measured rather than assumed:
+        #
+        #   * orjson is not a declared dependency. It arrives only through
+        #     chromadb (`requirements.lock`: "orjson==... # via chromadb").
+        #   * chromadb calls orjson in exactly four files, all HTTP transport:
+        #     api/fastapi.py, api/async_fastapi.py, api/base_http_client.py and
+        #     server/fastapi/__init__.py. The embedded PersistentClient path
+        #     enters none of them.
+        #   * Wrapping `orjson.dumps`/`orjson.loads` and exercising the whole
+        #     embedded surface — add, query, get, upsert, delete — records zero
+        #     calls. `import chromadb` loads the module; nothing invokes it.
+        #   * dbbuddy declares no `ORJSONResponse` and no `chromadb.HttpClient`.
+        #
+        # There is also nowhere to go: 3.13.0 is the newest release and every
+        # one of the four lists it as last-affected. Downgrading does not help
+        # either — PYSEC-2026-4403 covers 2.0.10 through 3.13.0 inclusive.
+        #
+        # Drop either group the moment upstream ships a fix, and let this check
+        # fail honestly. If dbbuddy ever switches to `chromadb.HttpClient`,
+        # returns an `ORJSONResponse`, or imports orjson directly, the orjson
+        # group becomes reachable and must be removed as part of that change.
         run: >
           pip-audit -r requirements.txt --strict
           --ignore-vuln PYSEC-2026-311
           --ignore-vuln PYSEC-2026-3813
           --ignore-vuln PYSEC-2026-3814
           --ignore-vuln PYSEC-2026-3815
+          --ignore-vuln PYSEC-2026-4403
+          --ignore-vuln PYSEC-2026-4404
+          --ignore-vuln PYSEC-2026-4405
+          --ignore-vuln PYSEC-2026-4406
 
   javascript:
     name: npm audit
