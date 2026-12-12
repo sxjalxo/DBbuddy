@@ -1,12 +1,26 @@
 name: Dependency audit
 
-# Known-vulnerability scan for both dependency trees.
+# Known-vulnerability scan for both dependency trees, plus the floor check.
 #
-# Nightly and on demand rather than per-PR, for the same reason the live-database
-# suite is: an advisory published against a transitive dependency has nothing to do
-# with the pull request in front of it, and blocking unrelated work on it trains
-# people to ignore a red check. Here it is visible within a day and actionable on
-# its own.
+# The two tree-wide audits (`python`, `javascript`) are nightly and on demand
+# rather than per-PR, for the same reason the live-database suite is: an advisory
+# published against a transitive dependency has nothing to do with the pull
+# request in front of it, and blocking unrelated work on it trains people to
+# ignore a red check. Here they are visible within a day and actionable on their
+# own.
+#
+# `floors` is the exception and runs on every pull request as well, because it is
+# a required status check. What it audits is *our own* declared lower bounds —
+# something only a change to requirements.txt can introduce — so a red result is
+# usually attributable to the pull request in front of it, which is exactly what
+# the two jobs above are not. It can still go red on an unchanged floor when a new
+# advisory lands; that is the accepted cost of enforcing the policy at merge time
+# instead of a day later, and the fix is to raise the floor it names.
+#
+# A required check must report on every pull request or it blocks the merge
+# forever, so `pull_request` triggers the whole workflow and the two tree-wide
+# jobs opt out by event instead. Removing that `if:` would put the per-PR advisory
+# noise back.
 #
 # `chromadb` and `onnxruntime` pull a wide transitive surface, which is most of the
 # reason this exists.
@@ -14,6 +28,7 @@ on:
   schedule:
     - cron: "0 4 * * *"
   workflow_dispatch:
+  pull_request:
 
 permissions:
   contents: read
@@ -21,6 +36,8 @@ permissions:
 jobs:
   python:
     name: pip-audit
+    # Nightly/dispatch only — see the note at the top of this file.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -86,6 +103,8 @@ jobs:
 
   javascript:
     name: npm audit
+    # Nightly/dispatch only — see the note at the top of this file.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     defaults:
       run:

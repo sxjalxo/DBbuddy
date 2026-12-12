@@ -135,6 +135,13 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   says they are not, so a dismissal is a decision someone can re-check rather than a shrug.
 
 ### Changed
+- **The `floors` job is now a required status check**, so a floor below a known-vulnerable
+  release blocks the merge instead of surfacing in the next nightly run. A required check
+  has to report on every pull request or it blocks merging forever, so `audit.yml` now also
+  triggers on `pull_request` and the two tree-wide audits (`pip-audit`, `npm audit`) opt out
+  by event — they stay nightly, because an advisory against a transitive dependency has
+  nothing to do with the pull request in front of it. `floors` is different: it audits our
+  own declared lower bounds, which only a change to `requirements.txt` introduces.
 - **`requirements.lock` refreshed** — it had drifted four months behind what CI resolves
   (83 packages moved, 6 added, 2 dropped). The documented regenerate command holds the
   pins already in the lock, so it picks up edits to `requirements.txt` but never a new
