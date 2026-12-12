@@ -144,6 +144,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   covered it.
 - Typed the three `readJson<any>` call sites in `frontend/src/routes/app.tsx` as
   `QueryApiResponse` / `ExecuteApiResponse`.
+- **`lucide-react` 0.575 → 1.x and `globals` 15 → 17.** Both are majors. All 48 icons
+  the frontend imports still exist in `lucide-react` 1.x — checked against the installed
+  build, not the changelog — and `globals` is used once, as `globals.browser` in
+  `eslint.config.js`. Lint reports 0 errors and the build is clean.
 - Frontend reformatted with Prettier (8 files were not conformant), so the lint gate can
   be enforced rather than aspirational.
 - **CI actions moved to v7** — `actions/checkout` 4 → 7, `actions/setup-python` 5 → 7 and
@@ -314,6 +318,37 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Stale counts and lists: `scripts/README.md` and `docs/DEVELOPER_GUIDE.md` predated the
   eighth dogfood dataset; `docs/README.md` still claimed the stress assessment found no
   defects, which its own later section contradicts.
+
+### Security
+- **The version-floor policy was unenforced, and seven floors had drifted below a
+  known-vulnerable release.** `requirements.txt` declares floors rather than pins, which
+  is right, but the audit resolves those floors to the newest release and audits *that* —
+  so the floor itself was never installed and never checked. Nothing was red while
+  `pyjwt>=2.8.0` permitted an install with 28 advisories.
+
+  Floors raised to the lowest release carrying no known advisory that still supports
+  Python 3.10: `fastapi` `>=0.100.0` → `>=0.133.0`, `pydantic` `>=2.0.0` → `>=2.4.0`,
+  `requests` `>=2.31.0` → `>=2.33.0`, `mysql-connector-python` `>=8.3.0` → `>=9.1.0`,
+  `pyjwt` `>=2.8.0` → `>=2.15.0`, `cryptography` `>=42.0.0` → `>=50.0.0`, `pytest`
+  `>=7.0.0` → `>=9.0.3`. Lowest, not newest — a floor that tracks the newest release has
+  become a pin and no longer means "the first release with the API we call".
+
+  Two of those are not what they first looked like. `pyjwt>=2.13.0`, the value Dependabot
+  proposed and the obvious fix, is itself below a release with **29** advisories; 2.15.0
+  is the first clean one. And `fastapi` 0.109.1 is clean on its own yet pinned
+  `starlette<0.36.0`, which had **eight** advisories — a floor can be clean and still
+  drag in a vulnerable transitive, which no per-package check can see.
+
+  `chromadb>=0.4.24` is deliberately not raised: all 68 releases from 0.4.24 to 1.5.9 are
+  reported against by the four server-side advisories `audit.yml` already ignores and
+  explains, so there is no clean release to move to. Noted inline so it does not read as
+  an oversight.
+- **New `floors` job in `.github/workflows/audit.yml`** so the policy is enforced instead
+  of merely written down. It resolves every declared dependency to the lowest version
+  `requirements.txt` permits (uv's `lowest-direct`) and audits that, which catches both a
+  floor below a vulnerable release and a floor that caps a transitive to one. It proves
+  the floors are not known-vulnerable; it does **not** prove they still work, which would
+  need the suite run against that resolution.
 
 ## [1.0.0] — 2026-08-24
 

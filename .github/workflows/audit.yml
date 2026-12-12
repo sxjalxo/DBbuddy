@@ -103,3 +103,52 @@ jobs:
         # advisories in build-time packages, and failing on those would make this
         # check permanently red and therefore useless.
         run: npm audit --audit-level=high
+
+  floors:
+    name: pip-audit (version floors)
+    runs-on: ubuntu-latest
+    # The `python` job above resolves requirements.txt to the NEWEST release of
+    # everything and audits that. Useful, and blind in one direction: the floors
+    # themselves are never installed, so a lower bound can sit below a
+    # known-vulnerable release indefinitely without any check going red. That is
+    # not hypothetical — when this job was written, seven floors were below one,
+    # `pyjwt>=2.8.0` by 28 advisories, and the >=2.13.0 Dependabot proposed as the
+    # fix was itself below a release with 29.
+    #
+    # This job closes that direction. uv's `lowest-direct` strategy pins every
+    # *declared* dependency to the lowest version requirements.txt permits, while
+    # letting transitives resolve normally, and the audit runs against that. It
+    # also catches the case a per-package check cannot see: a floor that is clean
+    # itself but caps a transitive to something vulnerable. fastapi 0.109.1 is
+    # clean and pinned starlette <0.36.0, which had eight advisories.
+    #
+    # When this goes red, raise the floor it names in requirements.txt to the
+    # lowest release with no known advisory — not to the newest, or floors drift
+    # into pins and stop meaning "the first release with the API we call".
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install pip-audit uv
+      - name: Resolve every declared floor to its lowest permitted version
+        run: >
+          uv pip compile --quiet --python-version 3.12
+          --resolution lowest-direct requirements.txt -o floors.txt
+      - name: Audit the floors
+        # Deliberately a separate ignore list from the `python` job rather than a
+        # shared one: the two audit different resolutions, so the advisories that
+        # actually apply differ. At the floor, chromadb is 0.4.24 and matches a
+        # different subset than 1.5.9 does. The *reasons* are identical and are
+        # documented once, on the `python` job above — read them there. If an
+        # ignore is added or dropped there, review this list too.
+        run: >
+          pip-audit -r floors.txt --strict
+          --ignore-vuln PYSEC-2026-311
+          --ignore-vuln PYSEC-2026-3813
+          --ignore-vuln PYSEC-2026-3814
+          --ignore-vuln PYSEC-2026-3815
+          --ignore-vuln PYSEC-2026-4403
+          --ignore-vuln PYSEC-2026-4404
+          --ignore-vuln PYSEC-2026-4405
+          --ignore-vuln PYSEC-2026-4406

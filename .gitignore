@@ -274,3 +274,6 @@ docker-data/
 # public repo — keep the improvement plan out of the shipped tree.
 Report.md
 
+# Written by the `floors` job in .github/workflows/audit.yml (and by running
+# its uv pip compile command by hand). Generated, never committed.
+floors.txt
