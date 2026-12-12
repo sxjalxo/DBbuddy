@@ -146,6 +146,18 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `QueryApiResponse` / `ExecuteApiResponse`.
 - Frontend reformatted with Prettier (8 files were not conformant), so the lint gate can
   be enforced rather than aspirational.
+- **CI actions moved to v7** — `actions/checkout` 4 → 7, `actions/setup-python` 5 → 7 and
+  `actions/setup-node` 4 → 7 across all three workflows (16 call sites). Every run was
+  annotating `Node.js 20 is deprecated`; the v7 majors run on Node 24. Nothing we use
+  changed: checkout v7 restricts fork checkouts only for `pull_request_target` and
+  `workflow_run`, which no workflow here uses, and setup-python v7 removed the
+  `pip-install` input, which none of them passed.
+- **Dependabot restored, security updates only.** `.github/dependabot.yml` declares pip,
+  npm and github-actions with `open-pull-requests-limit: 0`, which disables version
+  updates while leaving advisory-driven security updates on; Dependabot alerts and
+  security updates are enabled on the repository again. Version updates stay off
+  deliberately — they previously produced thirteen pull requests nobody rebased, and a
+  queue that is never read hides the one entry that matters.
 
 ### Fixed
 - **Nightly dependency audit went red on an unchanged tree.** Four advisories were
